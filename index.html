@@ -129,7 +129,7 @@ function addPoint(p,extra){const tol=1e-6*(1+Math.abs(p[0])+Math.abs(p[1]));for(
 function intersectNew(o){const ok=(p,a,b)=>(a.r==null||onArc(a,p))&&(b.r==null||onArc(b,p));
  for(const c of st.circles)if(c!==o)(o.r!=null?cc(o,c):lc(o,c)).filter(p=>ok(p,o,c)).forEach(p=>addPoint(p));
  for(const l of st.lines)if(l!==o)(o.r!=null?lc(l,o):ll(o,l)).filter(p=>ok(p,o,l)).forEach(p=>addPoint(p))}
-function snap(){return JSON.stringify({c:st.circles,l:st.lines,p:st.pts})}
+function snap(){const c=st.cmp;return JSON.stringify({c:st.circles,l:st.lines,p:st.pts,cmp:c?{c:c.c,r:c.r,th:c.th}:null,tool:st.tool})}
 function pushHist(){st.hist.push(snap())}
 function addCircle(c,r,quiet,arc){const o={c:c.slice(),r};if(arc)o.arc=arc;if(st.circles.some(x=>!x.arc&&dist(x.c,c)<1e-6&&Math.abs(x.r-r)<1e-6))return null;if(!quiet)pushHist();st.circles.push(o);intersectNew(o);return o}
 function addLine(a,b,seg,quiet){if(dist(a,b)<1e-9)return null;const o={a:a.slice(),b:b.slice(),seg:!!seg};
@@ -159,7 +159,7 @@ function lineEq(x,o,tol){const d=[x.b[0]-x.a[0],x.b[1]-x.a[1]],L=Math.hypot(...d
 function stepProgress(s){const n=s.need||[];return [n.filter(has).length,n.length]}
 function applyLabels(s){const tol=2e-3*(VW.v[1]-VW.v[0]);for(const k in (s.label||{})){const lp=s.label[k];let q=st.pts.find(q=>dist(q.p,lp.p)<tol);if(!q){console.warn('LABELMISS '+k);q=addPoint(lp.p)}q.label=k;q.lo=lp.lo}}
 function checkStep(initial){let s=curStep(),moved=false,fbt=null;
- while(s&&s.type==='build'){const [a,b]=stepProgress(s);if(a<b)break;applyLabels(s);fbt=s.ok||praise();SI++;st.startPts=st.pts.map(q=>q.p.slice());moved=true;st.hints=0;st.x=[];s=curStep();if(s&&s.type!=='build')break}
+ while(s&&s.type==='build'){const [a,b]=stepProgress(s);if(a<b)break;applyLabels(s);fbt=s.ok||praise();SI++;st.histBase=st.hist.length;st.startPts=st.pts.map(q=>q.p.slice());moved=true;st.hints=0;st.x=[];s=curStep();if(s&&s.type!=='build')break}
  if(moved){st.fb=fbt;st.warn=null;st.lock=null;st.sel=[];st.hover=null;setupTools();renderPanel();render();const ns=curStep();if(!initial&&ns&&ns.type==='end')finish();else play(ns&&ns.q&&ns.q.v)}
  return moved}
 
@@ -168,14 +168,15 @@ const TOOLS={compass:'圓規',ruler:'直尺',line:'延長線',perp_bis:'中垂�
 const TIP={compass:'先點一個點當圓心（放下針腳）',ruler:'依序點兩個點連線段（可連續點）',line:'點兩個點，畫出整條直線',perp_bis:'點兩個點，畫出它們的中垂線',bisect:'依序點：邊上一點、頂點、另一邊上一點',perp:'先點要經過的點，再點直線上的兩個點'};
 function setupTools(){const q=D.qs[QI],s=curStep();const box=$('#tools');const list=['compass','ruler','line'].concat(q.macros?['perp_bis','bisect','perp']:[]);
  box.innerHTML=list.map(k=>`<button class="tb ${st.tool===k?'on cur':''}" data-t="${k}">${st.tool===k?'✨ ':''}${TOOLS[k]}</button>`).join('')+
-  (st.cmp?`<button class="tb" id="bPut">✋ 收起圓規</button>`:'')+`<button class="tb" id="bUndo" ${st.hist.length?'':'disabled'}>↶ 復原</button>`;
+  (st.cmp?`<button class="tb" id="bPut">✋ 收起圓規</button>`:'')+`<button class="tb" id="bUndo" ${st.hist.length>(st.histBase||0)?'':'disabled'}>↶ 回上一步</button>`;
  box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{st.tool=b.dataset.t;st.sel=[];if(st.tool!=='compass')st.cmp=null;setupTools();render()});
- const bp=$('#bPut');if(bp)bp.onclick=()=>{st.cmp=null;setupTools();render()};
+ const bp=$('#bPut');if(bp)bp.onclick=()=>{pushHist();st.cmp=null;setupTools();render()};
  $('#bUndo').onclick=()=>{if(!anim)undo()};
  const active=s&&s.type==='build'||(s&&s.type==='end');box.style.opacity=active?1:.35;box.style.pointerEvents=active?'auto':'none';
  $('#info').innerHTML=`<b style="color:var(--m)">現在用：${TOOLS[st.tool]}</b><br>`+(st.tool==='compass'&&st.cmp?'拖曳筆尖調整張開；在別處拖曳轉圓規畫弧；點別的點可移動針腳':(TIP[st.tool]||''))}
 function fmtLen(r){return (r/D.qs[QI].unit).toFixed(2)}
-function undo(){if(!st.hist.length)return;const o=JSON.parse(st.hist.pop());const lab={};st.pts.forEach(q=>{if(q.label)lab[q.label]=q});st.circles=o.c;st.lines=o.l;st.pts=o.p;st.sel=[];setupTools();render();renderPanel()}
+function undo(){if(st.hist.length<=(st.histBase||0))return;const o=JSON.parse(st.hist.pop());st.circles=o.c;st.lines=o.l;st.pts=o.p;st.sel=[];drag=null;
+ st.cmp=o.cmp?{c:o.cmp.c,r:o.cmp.r,th:o.cmp.th,cn:st.pts.find(q=>dist(q.p,o.cmp.c)<1e-9)}:null;if(o.tool)st.tool=o.tool;setupTools();render();renderPanel()}
 function nearPoint(p){let best=null,bd=26/VW.s;for(const q of st.pts){const d=dist(q.p,p);if(d<bd){bd=d;best=q}}return best}
 function evPt(e){const r=cv.getBoundingClientRect(),s=stage._s||1;return IT([(e.clientX-r.left)/s,(e.clientY-r.top)/s])}
 cv.addEventListener('pointerleave',()=>{if(st){st.hover=null;render()}});
@@ -292,9 +293,9 @@ let drag=null;
 function cmpTip(){const c=st.cmp;return [c.c[0]+c.r*Math.cos(c.th),c.c[1]+c.r*Math.sin(c.th)]}
 function cmpDown(e,p,q){
  if(!st.cmp){if(!q){toast('先點一個點，把圓規的針腳放在那裡');return}
-  const v=VW.v,def=st.lastR||(v[1]-v[0])*.18;st.cmp={c:q.p.slice(),r:def,th:0,cn:q};setupTools();render();return}
+  pushHist();const v=VW.v,def=st.lastR||(v[1]-v[0])*.18;st.cmp={c:q.p.slice(),r:def,th:0,cn:q};setupTools();render();return}
  const sp=T(p),tp=T(cmpTip());cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);
- if(Math.hypot(sp[0]-tp[0],sp[1]-tp[1])<36){drag={mode:'adj',x0:sp};return}
+ if(Math.hypot(sp[0]-tp[0],sp[1]-tp[1])<36){pushHist();drag={mode:'adj',x0:sp};return}
  drag={mode:'pend',x0:sp,q,p0:p};}
 function cmpAngle(p){return Math.atan2(p[1]-st.cmp.c[1],p[0]-st.cmp.c[0])}
 cv.addEventListener('pointermove',e=>{if(!drag||!st.cmp)return;const p=evPt(e),sp=T(p),c=st.cmp;
@@ -306,8 +307,8 @@ cv.addEventListener('pointermove',e=>{if(!drag||!st.cmp)return;const p=evPt(e),s
  if(drag.mode==='draw'){const a=cmpAngle(p);let d=a-drag.last;d=(d+3*Math.PI)%TAU-Math.PI;drag.cum+=d;drag.last=a;
   drag.mn=Math.min(drag.mn,drag.cum);drag.mx=Math.max(drag.mx,drag.cum);c.th=a;render()}});
 function cmpUp(){if(!drag)return;const d=drag;drag=null;const c=st.cmp;
- if(d.mode==='pend'){if(d.q&&dist(d.q.p,c.c)>1e-9){c.c=d.q.p.slice();c.cn=d.q;c.snap=null;render()}return}
- if(d.mode==='adj'){st.lastR=c.r;render();return}
+ if(d.mode==='pend'){if(d.q&&dist(d.q.p,c.c)>1e-9){pushHist();c.c=d.q.p.slice();c.cn=d.q;c.snap=null;setupTools();render()}return}
+ if(d.mode==='adj'){st.lastR=c.r;setupTools();render();return}
  if(d.mode==='draw'){const span=d.mx-d.mn;if(span<.06){render();return}st.lastR=c.r;pushHist();
   if(span>=TAU-.02)addCircle(c.c,c.r,1);else{let s0=((d.a0+d.mn)%TAU+TAU)%TAU;addCircle(c.c,c.r,1,[s0,s0+span])}
   after()}}
