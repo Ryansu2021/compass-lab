@@ -153,7 +153,7 @@ function stepProgress(s){const n=s.need||[];return [n.filter(has).length,n.lengt
 function applyLabels(s){const tol=2e-3*(VW.v[1]-VW.v[0]);for(const k in (s.label||{})){const lp=s.label[k];let q=st.pts.find(q=>dist(q.p,lp.p)<tol);if(!q){console.warn('LABELMISS '+k);q=addPoint(lp.p)}q.label=k;q.lo=lp.lo}}
 function checkStep(initial){let s=curStep(),moved=false,fbt=null;
  while(s&&s.type==='build'){const [a,b]=stepProgress(s);if(a<b)break;applyLabels(s);fbt=s.ok||praise();SI++;moved=true;st.hints=0;st.x=[];s=curStep();if(s&&s.type!=='build')break}
- if(moved){st.fb=fbt;st.warn=null;st.lock=null;setupTools();renderPanel();render();const ns=curStep();if(!initial&&ns&&ns.type==='end')finish();else play(ns&&ns.q&&ns.q.v)}
+ if(moved){st.fb=fbt;st.warn=null;st.lock=null;st.sel=[];st.hover=null;setupTools();renderPanel();render();const ns=curStep();if(!initial&&ns&&ns.type==='end')finish();else play(ns&&ns.q&&ns.q.v)}
  return moved}
 
 /* ---------- 工具 ---------- */
@@ -171,6 +171,7 @@ function fmtLen(r){return (r/D.qs[QI].unit).toFixed(2)}
 function undo(){if(!st.hist.length)return;const o=JSON.parse(st.hist.pop());const lab={};st.pts.forEach(q=>{if(q.label)lab[q.label]=q});st.circles=o.c;st.lines=o.l;st.pts=o.p;st.sel=[];setupTools();render();renderPanel()}
 function nearPoint(p){let best=null,bd=26/VW.s;for(const q of st.pts){const d=dist(q.p,p);if(d<bd){bd=d;best=q}}return best}
 function evPt(e){const r=cv.getBoundingClientRect(),s=stage._s||1;return IT([(e.clientX-r.left)/s,(e.clientY-r.top)/s])}
+cv.addEventListener('pointerleave',()=>{if(st){st.hover=null;render()}});
 cv.addEventListener('pointermove',e=>{st&&(st.hover=evPt(e),st.sel.length&&render())});
 /* ---------- 作圖動作：先產生步驟，再用真實圓規／直尺動畫畫出來 ---------- */
 let anim=null;
@@ -284,6 +285,7 @@ function render(){cv.innerHTML='';if(anim)anim.g=null;const q=D.qs[QI],s=curStep
  st.lines.forEach(L=>{let a=L.a,b=L.b;if(!L.seg){const d=[b[0]-a[0],b[1]-a[1]],k=1e3;a=[a[0]-d[0]*k,a[1]-d[1]*k];b=[b[0]+d[0]*k,b[1]+d[1]*k]}
   const A=T(a),B=T(b);el('line',{x1:A[0],y1:A[1],x2:B[0],y2:B[1],stroke:L.seg?'#1B2430':'#8A9086','stroke-width':L.seg?3:1.4,'stroke-linecap':'round'},g)});
  // 預覽
+ const canDraw=s&&(s.type==='build'||s.type==='end');if(!canDraw)st.sel=[];
  if(st.sel.length&&st.hover){const h=nearPoint(st.hover);const hp=h?h.p:st.hover;const a=T(st.sel[0].p);
   if(st.tool==='compass'){const r=dist(st.sel[0].p,hp)*VW.s;el('circle',{cx:a[0],cy:a[1],r,fill:'none',stroke:COLM,'stroke-width':1.6,'stroke-dasharray':'6 5'},g);el('line',{x1:a[0],y1:a[1],x2:T(hp)[0],y2:T(hp)[1],stroke:COLM,'stroke-width':1.4,'stroke-dasharray':'3 4'},g)}
   else{const b=T(hp);el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:COLM,'stroke-width':2,'stroke-dasharray':'6 5'},g)}}
