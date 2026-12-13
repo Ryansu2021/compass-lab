@@ -207,15 +207,27 @@ function step(){const pr=anim.list[anim.i];const dur=pr.r!=null?1150:800;let t0=
    else{while(anim.i<anim.list.length){commit(anim.list[anim.i]);anim.i++}anim=null;after()}}};
  requestAnimationFrame(fr)}
 const ez=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
-function animG(){if(!anim.g||!anim.g.isConnected){anim.g=el('g',{'pointer-events':'none'},cv)}anim.g.innerHTML='';return anim.g}
-/* 手：x,y 為手心位置，ang 為手指方向（度） */
-function hand(g,x,y,ang,sc,grip){const h=el('g',{transform:`translate(${x},${y}) rotate(${ang}) scale(${sc})`},g);
- const SK='#F4C7A1',OL='#B9784F';
- el('rect',{x:-58,y:-20,width:34,height:40,rx:10,fill:'#3B6EA8',stroke:'#24496F','stroke-width':2},h);/* 袖口 */
- el('ellipse',{cx:-6,cy:0,rx:28,ry:24,fill:SK,stroke:OL,'stroke-width':2},h);
- const fl=grip?[14,17,16,12]:[30,36,33,25];
- [-15,-5,5,15].forEach((yy,i)=>el('rect',{x:10,y:yy-5,width:fl[i]+(grip?0:6),height:10,rx:5,fill:SK,stroke:OL,'stroke-width':1.8},h));
- el('rect',{x:-14,y:grip?-30:-34,width:12,height:grip?24:28,rx:6,fill:SK,stroke:OL,'stroke-width':1.8,transform:grip?'rotate(-20 -8 -18)':'rotate(-35 -8 -20)'},h);
+function animG(){if(!anim.g||!anim.g.isConnected){anim.g=el('g',{'pointer-events':'none'},cv)}anim.g.innerHTML='<defs><linearGradient id="hgr" gradientUnits="userSpaceOnUse" x1="-30" y1="0" x2="70" y2="150"><stop offset="0" stop-color="#F6D5C0"/><stop offset=".5" stop-color="#EDBFA1"/><stop offset="1" stop-color="#DFA88A"/></linearGradient></defs>';return anim.g}
+/* 手：移植自摺紙實驗室的畫法。s 為捏住點（pinch）或指尖處（flat），dir 為手指指向的角度（度） */
+const HANDP={pinch:{th:[[2,106],[-6,12],23,15,-10],f:[[[55,66],[53,52],16,13,0],[[40,60],[38,46],18.5,14,0],[[23,58],[16,8],20.5,15,2],[[6,62],[0,0],20,14.5,2]]},
+ flat:{th:[[8,108],[-24,76],23.5,16.5,-4],f:[[[54,66],[54,18],16.5,12.5,1.5],[[39,58],[37,0],19,14.5,1.5],[[22,56],[19,-4],20.5,15.5,1.5],[[5,60],[0,4],20,15,1.5]]}};
+function fingerD(b,t,wb,wt,bend){const ux0=t[0]-b[0],uy0=t[1]-b[1],l=Math.hypot(ux0,uy0),u=[ux0/l,uy0/l],n=[-u[1],u[0]];
+ const M=[(b[0]+t[0])/2+n[0]*bend,(b[1]+t[1])/2+n[1]*bend],q=(p,v,k)=>[p[0]+v[0]*k,p[1]+v[1]*k];
+ const L0=q(b,n,wb/2),L1=q(M,n,(wb+wt)/4),L2=q(t,n,wt/2),R2=q(t,n,-wt/2),R1=q(M,n,-(wb+wt)/4),R0=q(b,n,-wb/2),r=wt/2;
+ return `M${L0}Q${L1} ${L2}A${r} ${r} 0 0 1 ${R2}Q${R1} ${R0}Z`.replace(/,/g,' ')}
+const PALMD='M-8 64C-4 52 12 52 16 58C22 50 32 50 36 57C42 52 52 54 54 62C60 58 68 62 66 72C70 100 64 128 56 150L10 150C0 128 -14 96 -8 64Z';
+function hand(g,x,y,dirDeg,sc,pose,side){const H=HANDP[pose],sx=side==='L'?-sc:sc;
+ const h=el('g',{transform:`translate(${x},${y}) rotate(${dirDeg+90}) scale(${sx},${sc})`},g);
+ const shape=(par,fill,op)=>{const gg=el('g',{fill,opacity:op??1},par);el('path',{d:PALMD},gg);H.f.forEach(f=>el('path',{d:fingerD(...f)},gg));el('path',{d:fingerD(...H.th)},gg);return gg};
+ [[1,.08],[.7,.08],[.4,.07]].forEach(([k,al])=>{const s=shape(h,'#1B2430',al);s.setAttribute('transform',`translate(${5*k+2},${8*k+2})`)});
+ el('rect',{x:-2,y:140,width:68,height:42,rx:9,fill:'#3B6EA8'},h);
+ shape(h,'url(#hgr)');
+ H.f.forEach(([b,t,wb,wt])=>{const ux0=t[0]-b[0],uy0=t[1]-b[1],l=Math.hypot(ux0,uy0),u=[ux0/l,uy0/l],n=[-u[1],u[0]];
+  el('line',{x1:b[0]-n[0]*wb/2,y1:b[1]-n[1]*wb/2,x2:t[0]-n[0]*wt/2,y2:t[1]-n[1]*wt/2,stroke:'rgba(170,110,85,.28)','stroke-width':2.4},h);
+  const h0=[b[0]+ux0*.15+n[0]*wb*.12,b[1]+uy0*.15+n[1]*wb*.12],h1=[b[0]+ux0*.85+n[0]*wt*.12,b[1]+uy0*.85+n[1]*wt*.12];
+  el('line',{x1:h0[0],y1:h0[1],x2:h1[0],y2:h1[1],stroke:'rgba(255,240,230,.35)','stroke-width':wt*.3,'stroke-linecap':'round'},h);
+  if(l>25){const c=[t[0]-u[0]*wt*.5,t[1]-u[1]*wt*.5];el('rect',{x:-wt*.47,y:-wt*.36,width:wt*.94,height:wt*.72,rx:wt*.3,fill:'rgba(252,234,226,.85)',transform:`translate(${c[0]},${c[1]}) rotate(${Math.atan2(u[1],u[0])*180/Math.PI})`},h)}});
+ [[6,66,4,100],[24,62,26,104],[40,64,44,104]].forEach(([x1,y1,x2,y2])=>el('path',{d:`M${x1} ${y1}Q${(x1+x2)/2+3} ${(y1+y2)/2} ${x2} ${y2}`,fill:'none',stroke:'rgba(255,236,224,.3)','stroke-width':6,'stroke-linecap':'round'},h));
  return h}
 function pencil(g,tip,ang,len){/* ang：筆身方向（從筆尖往筆尾） */const p=el('g',{transform:`translate(${tip[0]},${tip[1]}) rotate(${ang})`},g);
  el('polygon',{points:'0,0 16,-6 16,6',fill:'#F6D7A7',stroke:'#7A5230','stroke-width':1.5},p);
@@ -250,7 +262,7 @@ function drawTool(pr,k){const g=animG();
   el('polygon',{points:`${P[0]},${P[1]} ${P[0]-pu[0]*10+pu[1]*4},${P[1]-pu[1]*10-pu[0]*4} ${P[0]-pu[0]*10-pu[1]*4},${P[1]-pu[1]*10+pu[0]*4}`,fill:'#222'},cg);
   /* 鉸鏈與握柄 */const hu=[nx,ny];el('line',{x1:Hh[0],y1:Hh[1],x2:Hh[0]+hu[0]*30,y2:Hh[1]+hu[1]*30,stroke:'#3A3F47','stroke-width':8,'stroke-linecap':'round'},cg);
   el('circle',{cx:Hh[0],cy:Hh[1],r:11,fill:'#8A929C',stroke:'#3A3F47','stroke-width':2.5},cg);el('circle',{cx:Hh[0],cy:Hh[1],r:3.5,fill:'#3A3F47'},cg);
-  hand(cg,Hh[0]+hu[0]*52,Hh[1]+hu[1]*52,Math.atan2(-hu[1],-hu[0])*180/Math.PI,.8,true);
+  hand(cg,Hh[0]+hu[0]*24,Hh[1]+hu[1]*24,Math.atan2(-hu[1],-hu[0])*180/Math.PI,.5,'pinch','R');
  }else{/* 直尺＋鉛筆 */let A=T(pr.a),B=T(pr.b);let S=A,E=B;if(!pr.seg){[S,E]=clipLine(A,B);if((E[0]-S[0])*(B[0]-A[0])+(E[1]-S[1])*(B[1]-A[1])<0)[S,E]=[E,S]}
   const d=[E[0]-S[0],E[1]-S[1]],l=Math.hypot(...d),u=[d[0]/l,d[1]/l];let n=[u[1],-u[0]];if(n[1]>0)n=[-n[0],-n[1]];/* 尺放在線的上方 */
   const show=Math.min(1,k/.15),dr=ez(Math.max(0,(k-.15)/.72)),fade=k>.9?1-(k-.9)/.1:1;
@@ -260,11 +272,11 @@ function drawTool(pr,k){const g=animG();
   el('line',{x1:R0[0]+n[0]*wd*.72,y1:R0[1]+n[1]*wd*.72,x2:R1[0]+n[0]*wd*.72,y2:R1[1]+n[1]*wd*.72,stroke:'#FFFFFF','stroke-width':3,opacity:.8},rg);
   const mid=[(S[0]+E[0])/2+n[0]*(wd*.5),(S[1]+E[1])/2+n[1]*(wd*.5)];const midc=[Math.max(60,Math.min(W-60,mid[0])),Math.max(50,Math.min(H-50,mid[1]))];
   /* 扶尺的手（壓在尺中間，往尺外側） */
-  hand(rg,midc[0]+n[0]*30-u[0]*0,midc[1]+n[1]*30,Math.atan2(-n[1],-n[0])*180/Math.PI+0,.85,false);
+  hand(rg,midc[0]-n[0]*8,midc[1]-n[1]*8,Math.atan2(-n[1],-n[0])*180/Math.PI,.42,'flat','L');
   if(dr>0){const Pp=[S[0]+d[0]*dr,S[1]+d[1]*dr];el('line',{x1:S[0],y1:S[1],x2:Pp[0],y2:Pp[1],stroke:pr.seg?'#1B2430':COLM,'stroke-width':pr.seg?3:2,'stroke-linecap':'round'},g);}
   const Pp=[S[0]+d[0]*dr,S[1]+d[1]*dr];const pa=Math.atan2(-n[1]*.6-u[1]*.8,-n[0]*.6-u[0]*.8)*180/Math.PI;/* 筆身朝向尺外、往後傾 */
   const pg=el('g',{opacity:show*fade},g);pencil(pg,Pp,pa,96);const pr2=pa*Math.PI/180;
-  hand(pg,Pp[0]+Math.cos(pr2)*70,Pp[1]+Math.sin(pr2)*70,pa+180,.72,true);
+  hand(pg,Pp[0]+Math.cos(pr2)*30,Pp[1]+Math.sin(pr2)*30,pa+180,.45,'pinch','R');
  }}
 function after(){setupTools();const moved=checkStep();if(!moved){render();renderPanel()}}
 let toastT=null;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',1800)}
@@ -309,7 +321,6 @@ function renderPanel(){const q=D.qs[QI],s=curStep();let h='';
  h+=`<div class="qhead"><b>${q.title}</b><span class="tag">${q.tag}</span></div>`;
  h+=`<div class="stem ${SI>0?'fold':''}" id="stem">${spk(q.stem)}${fmt(q.stem)}</div>`;
  if(st.fb)h+=`<div class="fb">${fmt(st.fb)}</div>`;
- if(st.newq&&SI===0)h+=`<div class="newq">✨ 下一個圖形出現了！</div>`;
  if(!s){panel.innerHTML=h;return}
  if(s.type==='end'){h+=`<div class="sum"><span class="k">完成！</span>${spk(s.q)}${fmt(s.q)}</div><div class="hint" style="border-left-color:${COLM}">工具還可以用，可以自由多畫幾條線看看。</div>`;
   h+=`<div class="row">${q.video?`<button class="tb" id="bVid">🎬 看影片</button>`:''}${QI<D.qs.length-1?'<button class="tb pri newq" id="bNext" style="height:52px;font-size:19px">下一個圖形 ▶</button>':'<b style="font-size:18px">🎉 全部完成！</b>'}</div>`}
